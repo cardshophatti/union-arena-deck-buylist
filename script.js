@@ -1,6 +1,8 @@
-const API_URL = "https://opensheet.elk.sh/1y_LfZ_8dXOX93DRojuD-1OnRKxG1gOsSLQ9MEZQ874o/%E3%82%B7%E3%83%BC%E3%83%881";
-const CACHE_KEY = "unionArenaCache";
-const CACHE_TIME_KEY = "unionArenaCacheTime";
+const API_URL =
+"https://opensheet.elk.sh/1Nvy2_wMoDHluMlBXdRmoVwUTM8tfxUkEIiaFe-Zuwx4/%E3%82%B7%E3%83%BC%E3%83%881";
+
+const CACHE_KEY = "unionArenaDeckCache";
+const CACHE_TIME_KEY = "unionArenaDeckCacheTime";
 
 const CACHE_DURATION = 5 * 60 * 1000;
 
@@ -94,26 +96,22 @@ function renderTable(cards) {
     const row =
       document.createElement("tr");
 
-    row.innerHTML = `
-      <td>${card["タイトル"]}</td>
+   row.innerHTML = `
+  <td>${card["タイトル"]}</td>
 
-      <td class="card-name">
-        <span
-          class="image-popup-trigger"
-          data-image="${card["画像URL"]}"
-        >
-          ${card["名前"]}
-        </span>
-      </td>
+  <td class="card-name">
+    <span
+      class="image-popup-trigger"
+      data-image="${card["画像URL"]}"
+    >
+      ${card["デッキ名"]}
+    </span>
+  </td>
 
-      <td>${card["型番"]}</td>
-
-      <td>${card["レアリティ"]}</td>
-
-      <td class="price">
-        ¥${Number(card["買取価格"]).toLocaleString()}
-      </td>
-    `;
+  <td class="price">
+    ¥${Number(card["買取価格"]).toLocaleString()}
+  </td>
+`;
 
     cardList.appendChild(row);
 
@@ -131,8 +129,7 @@ function renderCardView(cards) {
 
   cards.forEach(card => {
 
-    const item =
-      document.createElement("div");
+    const item = document.createElement("div");
 
     item.className = "card-item";
 
@@ -143,11 +140,7 @@ function renderCardView(cards) {
       >
 
       <div class="card-item-name">
-        ${card["名前"]}
-      </div>
-
-      <div class="card-item-number">
-        ${card["型番"]}
+        ${card["デッキ名"]}
       </div>
 
       <div class="card-item-price">
@@ -243,11 +236,10 @@ function filterCards() {
   const filteredCards =
     allCards.filter(card => {
 
-      const matchKeyword =
+     const matchKeyword =
 
-        card["タイトル"]?.toLowerCase().includes(keyword) ||
-        card["名前"]?.toLowerCase().includes(keyword) ||
-        card["型番"]?.toLowerCase().includes(keyword);
+  card["タイトル"]?.toLowerCase().includes(keyword) ||
+  card["デッキ名"]?.toLowerCase().includes(keyword);
 
       const matchTitle =
         currentTitle === "ALL" ||
