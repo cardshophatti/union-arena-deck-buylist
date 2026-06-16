@@ -134,18 +134,21 @@ function renderCardView(cards) {
     item.className = "card-item";
 
     item.innerHTML = `
-      <img
-        src="${card["画像URL"]}"
-        class="card-item-image"
-      >
+<img
+  src="${card["画像URL"]}"
+  class="card-item-image image-popup-trigger"
+  data-image="${card["画像URL"]}"
+  loading="lazy"
+>
 
       <div class="card-item-name">
         ${card["デッキ名"]}
       </div>
 
-      <div class="card-item-price">
-        ¥${Number(card["買取価格"]).toLocaleString()}
-      </div>
+  <div class="card-item-price">
+  <span class="buy-label">買取</span>
+  ¥${Number(card["買取価格"]).toLocaleString()}
+</div>
     `;
 
     cardView.appendChild(item);
