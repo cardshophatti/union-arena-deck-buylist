@@ -6,7 +6,7 @@ const CACHE_TIME_KEY = "unionArenaDeckCacheTime";
 
 const CACHE_DURATION = 5 * 60 * 1000;
 
-let allCards = [];
+let originalCards = [];
 
 let currentTitle = "ALL";
 
@@ -19,6 +19,7 @@ const CARDS_PER_PAGE = 100;
 const cachedData = localStorage.getItem(CACHE_KEY);
 const cachedTime = localStorage.getItem(CACHE_TIME_KEY);
 
+let currentSort = "price-desc";
 
   const tableViewButton =
   document.getElementById("table-view-button");
@@ -42,13 +43,14 @@ if (
     .getElementById("loading")
     .classList.add("hidden");
 
-  allCards = JSON.parse(cachedData);
+originalCards = JSON.parse(cachedData);
+allCards = [...originalCards];
 
-  renderTitleSelect(allCards);
+renderTitleSelect(allCards);
 
-  renderCards(allCards);
+filterCards();
 
-  updateFetchTime(Number(cachedTime));
+updateFetchTime(Number(cachedTime));
 
 } else  {
 fetchCards();
@@ -234,7 +236,10 @@ function renderTitleSelect(cards) {
 function filterCards() {
 
   const keyword =
-    searchInput.value.toLowerCase();
+    document
+      .getElementById("search-input")
+      .value
+      .toLowerCase();
 
   const filteredCards =
     allCards.filter(card => {
@@ -252,8 +257,10 @@ function filterCards() {
 
     });
 
-  renderCards(filteredCards);
+  const sortedCards =
+  sortCards(filteredCards);
 
+renderCards(sortedCards);
 }
 
 
@@ -321,7 +328,8 @@ function fetchCards() {
     .getElementById("loading")
     .classList.add("hidden");
 
-  allCards = data;
+  originalCards = [...data];
+  allCards = [...data];
 
       localStorage.setItem(
         CACHE_KEY,
@@ -333,11 +341,11 @@ function fetchCards() {
         Date.now()
       );
 
-      renderTitleSelect(allCards);
+    renderTitleSelect(allCards);
 
-      renderCards(allCards);
+filterCards();
 
-      updateFetchTime(Date.now());
+updateFetchTime(Date.now());
 
     })
     .catch(error => {
@@ -424,6 +432,54 @@ titleSelect.addEventListener("change", () => {
 
   currentTitle =
     titleSelect.value;
+
+  currentPage = 1;
+
+  filterCards();
+
+});
+
+function sortCards(cards) {
+
+  const sorted = [...cards];
+
+  switch (currentSort) {
+
+    case "price-desc":
+
+      sorted.sort((a, b) =>
+        Number(b["買取価格"]) -
+        Number(a["買取価格"])
+      );
+
+      break;
+
+    case "price-asc":
+
+      sorted.sort((a, b) =>
+        Number(a["買取価格"]) -
+        Number(b["買取価格"])
+      );
+
+      break;
+
+    case "default":
+
+      return cards;
+
+  }
+
+  return sorted;
+
+}
+
+const sortSelect =
+  document.getElementById("sort-select");
+
+sortSelect.addEventListener("change", () => {
+
+  currentSort =
+    sortSelect.value;
 
   currentPage = 1;
 
