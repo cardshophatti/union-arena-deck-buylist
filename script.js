@@ -10,7 +10,7 @@ let originalCards = [];
 
 let currentTitle = "ALL";
 
-let currentView = "table";
+let currentView = "card";
 
 let currentPage = 1;
 
