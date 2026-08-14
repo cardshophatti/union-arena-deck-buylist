@@ -2,12 +2,6 @@
    共通
 ========================= */
 
-html,
-body {
-  width: 100%;
-  overflow-x: hidden;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -47,12 +41,8 @@ h1 {
 }
 
 main {
-  max-width: 1000px;
-
-  width: 100%;
-
+  max-width: 980px;
   margin: 0 auto;
-
   padding: 16px;
 }
 
@@ -552,8 +542,4 @@ td {
 .table-wrapper,
 #card-view {
   max-width: 100%;
-}
-
-* {
-  outline: 1px solid red;
 }
