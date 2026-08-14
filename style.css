@@ -2,6 +2,12 @@
    共通
 ========================= */
 
+html,
+body {
+  width: 100%;
+  overflow-x: hidden;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -42,6 +48,8 @@ h1 {
 
 main {
   max-width: 1000px;
+
+  width: 100%;
 
   margin: 0 auto;
 
@@ -534,4 +542,18 @@ td {
   font-size: 12px;
 
   border-radius: 4px;
+}
+
+.notice-box,
+.view-toggle,
+.search-area,
+.title-select-area,
+.sort-area,
+.table-wrapper,
+#card-view {
+  max-width: 100%;
+}
+
+* {
+  outline: 1px solid red;
 }
