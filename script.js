@@ -7,6 +7,7 @@ const CACHE_TIME_KEY = "unionArenaDeckCacheTime";
 const CACHE_DURATION = 5 * 60 * 1000;
 
 let originalCards = [];
+let allCards = [];
 
 let currentTitle = "ALL";
 
@@ -354,21 +355,6 @@ updateFetchTime(Date.now());
 
 }
 
-const refreshButton =
-  document.getElementById("refresh-button");
-refreshButton.addEventListener("click", () => {
-
-  localStorage.removeItem(CACHE_KEY);
-
-  localStorage.removeItem(CACHE_TIME_KEY);
-
-  currentTitle = "ALL";
-
-  searchInput.value = "";
-
-  fetchCards();
-
-});
 
 const noticeToggle =
   document.getElementById("notice-toggle");
@@ -486,3 +472,4 @@ sortSelect.addEventListener("change", () => {
   filterCards();
 
 });
+
