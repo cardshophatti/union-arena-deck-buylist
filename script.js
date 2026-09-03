@@ -11,6 +11,9 @@ let allCards = [];
 
 let currentTitle = "ALL";
 
+const params = new URLSearchParams(window.location.search);
+const filterCode = params.get("filter");
+
 let currentView = "card";
 
 let currentPage = 1;
@@ -46,6 +49,18 @@ if (
 
 originalCards = JSON.parse(cachedData);
 allCards = [...originalCards];
+
+if (filterCode) {
+
+  const matchedTitle = allCards.find(card =>
+    card["タイトル"]?.includes(filterCode)
+  );
+
+  if (matchedTitle) {
+    currentTitle = matchedTitle["タイトル"];
+  }
+
+}
 
 renderTitleSelect(allCards);
 
@@ -329,8 +344,20 @@ function fetchCards() {
     .getElementById("loading")
     .classList.add("hidden");
 
-  originalCards = [...data];
-  allCards = [...data];
+originalCards = [...data];
+allCards = [...data];
+
+if (filterCode) {
+
+  const matchedTitle = allCards.find(card =>
+    card["タイトル"]?.includes(filterCode)
+  );
+
+  if (matchedTitle) {
+    currentTitle = matchedTitle["タイトル"];
+  }
+
+}
 
       localStorage.setItem(
         CACHE_KEY,
