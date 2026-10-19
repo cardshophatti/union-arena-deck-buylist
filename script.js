@@ -6,6 +6,8 @@ const CACHE_TIME_KEY = "unionArenaDeckCacheTime";
 
 const CACHE_DURATION = 5 * 60 * 1000;
 
+let isFetchingCards = false;
+
 let originalCards = [];
 let allCards = [];
 
@@ -334,30 +336,64 @@ function updateFetchTime(timestamp) {
 
 }
 
-function fetchCards() {
 
-  fetch(API_URL)
-    .then(response => response.json())
-   .then(data => {
+function fetchCards(forceRefresh = false) {
 
-  document
-    .getElementById("loading")
-    .classList.add("hidden");
+  if (isFetchingCards) return;
 
-originalCards = [...data];
-allCards = [...data];
+  isFetchingCards = true;
 
-if (filterCode) {
+  const button =
+    document.getElementById("refresh-price-button");
 
-  const matchedTitle = allCards.find(card =>
-    card["タイトル"]?.includes(filterCode)
-  );
-
-  if (matchedTitle) {
-    currentTitle = matchedTitle["タイトル"];
+  if (button) {
+    button.disabled = true;
+    button.textContent = "🔄 更新中...";
   }
 
-}
+  fetch(API_URL, {
+    cache: forceRefresh ? "no-store" : "default"
+  })
+    .then(response => {
+
+      if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+      }
+
+      return response.json();
+
+    })
+    .then(data => {
+
+      if (!Array.isArray(data)) {
+        throw new Error("取得データが不正です");
+      }
+
+      originalCards = [...data];
+      allCards = [...data];
+
+      if (filterCode && currentTitle === "ALL") {
+
+        const matchedTitle = allCards.find(card =>
+          card["タイトル"]?.includes(filterCode)
+        );
+
+        if (matchedTitle) {
+          currentTitle = matchedTitle["タイトル"];
+        }
+      }
+
+      // 現在のタイトルがなくなった場合
+      if (
+        currentTitle !== "ALL" &&
+        !allCards.some(card =>
+          card["タイトル"] === currentTitle
+        )
+      ) {
+        currentTitle = "ALL";
+      }
+
+      const fetchTime = Date.now();
 
       localStorage.setItem(
         CACHE_KEY,
@@ -366,21 +402,60 @@ if (filterCode) {
 
       localStorage.setItem(
         CACHE_TIME_KEY,
-        Date.now()
+        String(fetchTime)
       );
 
-    renderTitleSelect(allCards);
+      document
+        .getElementById("loading")
+        .classList.add("hidden");
 
-filterCards();
+      renderTitleSelect(allCards);
 
-updateFetchTime(Date.now());
+      filterCards();
+
+      updateFetchTime(fetchTime);
+
+      if (button) {
+        button.textContent = "✅ 更新完了";
+      }
 
     })
     .catch(error => {
-      console.error("エラー:", error);
+
+      console.error("価格取得エラー:", error);
+
+      alert(
+        "価格の更新に失敗しました。\n" +
+        "表示中の価格は最新とは限りません。\n" +
+        "時間をおいて再度お試しください。"
+      );
+
+      if (button) {
+        button.textContent = "⚠️ 更新失敗";
+      }
+
+    })
+    .finally(() => {
+
+      isFetchingCards = false;
+
+      if (button) {
+
+        button.disabled = false;
+
+        setTimeout(() => {
+          if (!isFetchingCards) {
+            button.textContent =
+              "🔄 最新の買取価格に更新";
+          }
+        }, 2000);
+
+      }
+
     });
 
 }
+
 
 
 const noticeToggle =
@@ -500,3 +575,49 @@ sortSelect.addEventListener("change", () => {
 
 });
 
+
+// ========================================
+// 最新の買取価格に更新ボタン
+// ========================================
+
+const refreshPriceButton =
+  document.createElement("button");
+
+refreshPriceButton.id = "refresh-price-button";
+refreshPriceButton.type = "button";
+
+refreshPriceButton.textContent =
+  "🔄 最新の買取価格に更新";
+
+refreshPriceButton.style.cssText = `
+  display: block;
+  margin: 6px 0;
+  padding: 6px 10px;
+  background: #f5f5f5;
+  color: #666666;
+  border: 1px solid #cccccc;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: normal;
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+`;
+
+refreshPriceButton.addEventListener(
+  "click",
+  () => fetchCards(true)
+);
+
+// 最終取得時刻の下に配置
+const updateTimeElement =
+  document.getElementById("update-time");
+
+if (updateTimeElement) {
+
+  updateTimeElement.insertAdjacentElement(
+    "afterend",
+    refreshPriceButton
+  );
+
+}
