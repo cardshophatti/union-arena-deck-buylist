@@ -1,5 +1,5 @@
 const API_URL =
-"https://opensheet.elk.sh/1Nvy2_wMoDHluMlBXdRmoVwUTM8tfxUkEIiaFe-Zuwx4/%E3%82%B7%E3%83%BC%E3%83%881";
+"https://script.google.com/macros/s/AKfycbwXhOxQrQZTfp8i2iSyFlLlyreQDYzy00fRgUcL34UilaItUWiGW8lE-72cnui-ez0/exec";
 
 const CACHE_KEY = "unionArenaDeckCache";
 const CACHE_TIME_KEY = "unionArenaDeckCacheTime";
@@ -22,8 +22,8 @@ let currentPage = 1;
 
 const CARDS_PER_PAGE = 100;
 
-const cachedData = localStorage.getItem(CACHE_KEY);
-const cachedTime = localStorage.getItem(CACHE_TIME_KEY);
+let lastFetchTime = 0;
+let resetButtonTimer;
 
 let currentSort = "price-desc";
 
@@ -39,43 +39,8 @@ const tableWrapper =
 const cardView =
   document.getElementById("card-view");
 
-if (
-  cachedData &&
-  cachedTime &&
-  Date.now() - Number(cachedTime) < CACHE_DURATION
-) {
-
-  document
-    .getElementById("loading")
-    .classList.add("hidden");
-
-originalCards = JSON.parse(cachedData);
-allCards = [...originalCards];
-
-if (filterCode) {
-
-  const matchedTitle = allCards.find(card =>
-    card["タイトル"]?.includes(filterCode)
-  );
-
-  if (matchedTitle) {
-    currentTitle = matchedTitle["タイトル"];
-  }
-
-}
-
-renderTitleSelect(allCards);
-
-filterCards();
-
-updateFetchTime(Number(cachedTime));
-
-} else  {
-fetchCards();
-
-}
-
 function renderCards(cards) {
+  currentPage = Math.min(currentPage, Math.max(1, Math.ceil(cards.length / CARDS_PER_PAGE)));
 
   const start =
     (currentPage - 1) * CARDS_PER_PAGE;
@@ -117,14 +82,14 @@ function renderTable(cards) {
       document.createElement("tr");
 
    row.innerHTML = `
-  <td>${card["タイトル"]}</td>
+  <td>${escapeHtml(card["タイトル"])}</td>
 
   <td class="card-name">
     <span
       class="image-popup-trigger"
-      data-image="${card["画像URL"]}"
+      data-image="${escapeHtml(card["画像URL"])}"
     >
-      ${card["デッキ名"]}
+      ${escapeHtml(card["デッキ名"])}
     </span>
   </td>
 
@@ -155,14 +120,14 @@ function renderCardView(cards) {
 
     item.innerHTML = `
 <img
-  src="${card["画像URL"]}"
+  src="${escapeHtml(card["画像URL"])}"
   class="card-item-image image-popup-trigger"
-  data-image="${card["画像URL"]}"
+  data-image="${escapeHtml(card["画像URL"])}"
   loading="lazy"
 >
 
       <div class="card-item-name">
-        ${card["デッキ名"]}
+        ${escapeHtml(card["デッキ名"])}
       </div>
 
   <div class="card-item-price">
@@ -337,126 +302,104 @@ function updateFetchTime(timestamp) {
 }
 
 
-function fetchCards(forceRefresh = false) {
-
-  if (isFetchingCards) return;
-
-  isFetchingCards = true;
-
-  const button =
-    document.getElementById("refresh-price-button");
-
-  if (button) {
-    button.disabled = true;
-    button.textContent = "🔄 更新中...";
+// データ検証：異常な応答で正常なキャッシュを上書きしない
+function validateCards(data) {
+  if (!Array.isArray(data) || !data.length) throw new Error("データが空または不正です");
+  const keys = ["タイトル", "デッキ名", "買取価格", "画像URL"];
+  const cards = [];
+  for (const row of data) {
+    if (!row || typeof row !== "object" || !keys.every(k => Object.hasOwn(row, k))) {
+      throw new Error("列構成が不正です");
+    }
+    const title = String(row["タイトル"] ?? "").trim();
+    const name = String(row["デッキ名"] ?? "").trim();
+    const raw = String(row["買取価格"] ?? "").trim();
+    if (!title || !name || !raw) continue;
+    const price = raw.replace(/[,¥￥円\s]/g, "");
+    if (!price || !Number.isFinite(Number(price)) || Number(price) < 0) throw new Error("買取価格が不正です");
+    cards.push({"タイトル": title, "デッキ名": name, "買取価格": Number(price), "画像URL": String(row["画像URL"] ?? "").trim()});
   }
-
-  fetch(API_URL, {
-    cache: forceRefresh ? "no-store" : "default"
-  })
-    .then(response => {
-
-      if (!response.ok) {
-        throw new Error("HTTP " + response.status);
-      }
-
-      return response.json();
-
-    })
-    .then(data => {
-
-      if (!Array.isArray(data)) {
-        throw new Error("取得データが不正です");
-      }
-
-      originalCards = [...data];
-      allCards = [...data];
-
-      if (filterCode && currentTitle === "ALL") {
-
-        const matchedTitle = allCards.find(card =>
-          card["タイトル"]?.includes(filterCode)
-        );
-
-        if (matchedTitle) {
-          currentTitle = matchedTitle["タイトル"];
-        }
-      }
-
-      // 現在のタイトルがなくなった場合
-      if (
-        currentTitle !== "ALL" &&
-        !allCards.some(card =>
-          card["タイトル"] === currentTitle
-        )
-      ) {
-        currentTitle = "ALL";
-      }
-
-      const fetchTime = Date.now();
-
-      localStorage.setItem(
-        CACHE_KEY,
-        JSON.stringify(data)
-      );
-
-      localStorage.setItem(
-        CACHE_TIME_KEY,
-        String(fetchTime)
-      );
-
-      document
-        .getElementById("loading")
-        .classList.add("hidden");
-
-      renderTitleSelect(allCards);
-
-      filterCards();
-
-      updateFetchTime(fetchTime);
-
-      if (button) {
-        button.textContent = "✅ 更新完了";
-      }
-
-    })
-    .catch(error => {
-
-      console.error("価格取得エラー:", error);
-
-      alert(
-        "価格の更新に失敗しました。\n" +
-        "表示中の価格は最新とは限りません。\n" +
-        "時間をおいて再度お試しください。"
-      );
-
-      if (button) {
-        button.textContent = "⚠️ 更新失敗";
-      }
-
-    })
-    .finally(() => {
-
-      isFetchingCards = false;
-
-      if (button) {
-
-        button.disabled = false;
-
-        setTimeout(() => {
-          if (!isFetchingCards) {
-            button.textContent =
-              "🔄 最新の買取価格に更新";
-          }
-        }, 2000);
-
-      }
-
-    });
-
+  if (!cards.length) throw new Error("掲載可能な商品がありません");
+  return cards;
 }
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 
+function showWarning(message = "") {
+  const warning = document.getElementById("price-warning");
+  warning.textContent = message;
+  warning.hidden = !message;
+}
+
+function displayData(cards, timestamp, initial = false) {
+  originalCards = [...cards];
+  allCards = [...cards];
+  if (initial && filterCode) {
+    const match = allCards.find(card => card["タイトル"].includes(filterCode));
+    if (match) currentTitle = match["タイトル"];
+  }
+  if (currentTitle !== "ALL" && !allCards.some(card => card["タイトル"] === currentTitle)) currentTitle = "ALL";
+  lastFetchTime = timestamp;
+  document.getElementById("loading").classList.add("hidden");
+  renderTitleSelect(allCards);
+  filterCards();
+  updateFetchTime(timestamp);
+}
+
+async function fetchCards(forceRefresh = false, initial = false) {
+  if (isFetchingCards) return;
+  isFetchingCards = true;
+  clearTimeout(resetButtonTimer);
+  const button = document.getElementById("refresh-price-button");
+  const loading = document.getElementById("loading");
+  button.disabled = true;
+  button.textContent = "🔄 更新中...";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(API_URL, {cache: "no-store", signal: controller.signal});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const cards = validateCards(await response.json());
+    const timestamp = Date.now();
+    displayData(cards, timestamp, initial);
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(cards));
+      localStorage.setItem(CACHE_TIME_KEY, String(timestamp));
+    } catch (error) { console.warn("キャッシュ保存失敗", error); }
+    showWarning();
+    button.textContent = "✅ 更新完了";
+  } catch (error) {
+    console.error("価格取得エラー:", error);
+    if (allCards.length && lastFetchTime) {
+      showWarning("⚠️ 最新価格の取得に失敗しました。保存済みの価格を表示しています。現在の買取価格は店舗にご確認ください。");
+    } else {
+      loading.textContent = "買取価格の取得に失敗しました。再度更新してください。";
+      loading.classList.remove("hidden");
+    }
+    button.textContent = "⚠️ 更新失敗";
+  } finally {
+    clearTimeout(timer);
+    isFetchingCards = false;
+    button.disabled = false;
+    resetButtonTimer = setTimeout(() => { if (!isFetchingCards) button.textContent = "🔄 最新の買取価格に更新"; }, 2000);
+  }
+}
+
+function initialize() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    const timestamp = Number(localStorage.getItem(CACHE_TIME_KEY));
+    if (raw && Number.isFinite(timestamp) && timestamp > 0 && timestamp <= Date.now()) {
+      const cards = validateCards(JSON.parse(raw));
+      displayData(cards, timestamp, true);
+      if (Date.now() - timestamp < CACHE_DURATION) return;
+      showWarning("⚠️ 保存済みの価格を表示しています。最新価格を取得中です。");
+    }
+  } catch (error) { console.warn("キャッシュ読み込み失敗", error); }
+  fetchCards(false, !allCards.length);
+}
 
 const noticeToggle =
   document.getElementById("notice-toggle");
@@ -621,3 +564,15 @@ if (updateTimeElement) {
   );
 
 }
+
+// 警告欄を追加してから初期読み込みを開始
+const priceWarning = document.createElement("div");
+priceWarning.id = "price-warning";
+priceWarning.setAttribute("role", "status");
+priceWarning.style.cssText = "margin:8px 0;padding:8px;color:#92400e;background:#fff7ed;border:1px solid #fdba74;border-radius:4px;font-size:13px;";
+priceWarning.hidden = true;
+refreshPriceButton.insertAdjacentElement("afterend", priceWarning);
+cardViewButton.classList.add("active");
+tableViewButton.classList.remove("active");
+sortSelect.value = currentSort;
+initialize();
